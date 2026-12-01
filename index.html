@@ -45,11 +45,12 @@ legend{font-weight:700;padding:0 6px;font-size:14px}
 main{padding:16px;overflow:auto}
 .pages{display:flex;flex-direction:column;align-items:center;gap:16px;zoom:var(--z,1)}
 #empty{color:#52606d;text-align:center;padding:40px}
-.page{width:210mm;height:296mm;padding:15mm;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow:hidden;break-after:page;page-break-after:always;color:#000}
+.page{position:relative;width:210mm;height:296mm;padding:15mm;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow:hidden;break-after:page;page-break-after:always;color:#000}
 .page:not(.oversikt){font-family:"Trebuchet MS",Arial,Helvetica,sans-serif}
 .page:last-child{break-after:auto;page-break-after:auto}
 .titlerad{height:16mm;display:flex;align-items:flex-start;justify-content:space-between;gap:6mm}
 .titlerad h2{margin:0;font-size:18pt;line-height:1.15}
+.arkvariant{display:block;font-size:8pt;font-weight:400;line-height:1.15}
 .topptekst{font-size:10pt;color:#555;text-align:right;max-width:55mm;line-height:1.2;white-space:pre-line}
 .grid{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,90mm);grid-template-rows:repeat(var(--grid-rows,8),minmax(0,1fr));height:244mm;border-top:.3mm solid #808080;border-left:.3mm solid #808080;width:180mm}
 .q{position:relative;border-right:.3mm solid #808080;border-bottom:.3mm solid #808080;padding:1.8mm 2.2mm 3mm;font-size:22pt;line-height:1.2;overflow:hidden;white-space:nowrap;display:flex;align-items:flex-end}
@@ -58,6 +59,13 @@ main{padding:16px;overflow:auto}
 .rettemerker{position:absolute;right:1.5mm;bottom:1.5mm;display:flex;gap:1mm;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1}
 .rettemerker span{display:flex;align-items:center;justify-content:center;width:5.5mm;height:5.5mm}
 .opptelling{height:5mm;display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;font-size:10pt;line-height:1}
+.seednote{position:absolute;left:15mm;bottom:4mm;color:#999;font-size:6pt;line-height:1}
+.maze-page h2{margin:0;font-size:18pt;line-height:1.15}
+.maze-instruction{text-align:center;margin:8mm 0 2mm;font-size:12pt}
+.maze-svg{display:block;width:180mm;height:198mm;margin:0 auto}
+.maze-wall{stroke:#000;stroke-width:6;fill:none;stroke-linecap:square}
+.maze-start{font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:700;text-anchor:middle;fill:#000}
+.maze-mouse-image{display:block;overflow:hidden}
 .sirkler{position:absolute;top:1.8mm;left:2.2mm;display:grid;grid-template-columns:repeat(10,5mm);gap:1.5mm}
 .sirkel{width:5mm;height:5mm;border:.5mm solid #000;border-radius:50%}
 .terninger{position:absolute;top:1.8mm;left:2.2mm;display:flex;gap:2mm}
@@ -101,6 +109,7 @@ main{padding:16px;overflow:auto}
       <legend>1. Nye temaer (ett ark per tema)</legend>
       <p class="hint">Trykk på et tallområde for å åpne eller lukke det. Valgte temaer beholdes når området lukkes.</p>
       <div class="quick" id="nyQuick"></div>
+      <button type="button" id="fjernAlleValg" class="small">Fjern alle avkrysninger</button>
       <div id="nyList"></div>
     </fieldset>
 
@@ -139,6 +148,26 @@ main{padding:16px;overflow:auto}
         </select>
       </div>
       <p class="hint">Valget deler de samme 16 oppgavene over flere sider. Oppgavene og rekkefølgen endres ikke.</p>
+      <div class="row">
+        <label for="arkPerTema">Antall ark per valgt nivå</label>
+        <select id="arkPerTema">
+          <option value="1">1 (standard)</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <p class="hint">Flere ark får nye oppgaveutvalg. Generatoren fordeler oppgavene for å redusere gjentakelser så langt oppgavebanken tillater det.</p>
+      <label class="radio"><input type="checkbox" id="labyrint"><span>Legg til belønningslabyrint bakerst<br><small>Svart-hvitt-labyrint med start ved kanten og musen som mål. Hvert nytt besøk gir en tilfeldig labyrint, uavhengig av oppgave-seed.</small></span></label>
+      <div class="row">
+        <label for="labyrintStorrelse">Labyrintstørrelse</label>
+        <select id="labyrintStorrelse">
+          <option value="9">Liten · 9 × 9</option>
+          <option value="15">Middels · 15 × 15</option>
+          <option value="21">Stor · 21 × 21</option>
+        </select>
+      </div>
+      <div class="row"><button type="button" id="nyLabyrint" class="small">Ny labyrint</button><span class="hint">Beholder oppgavene og seed.</span></div>
       <label class="radio"><input type="checkbox" id="egenretting"><span>Vis egenretting på oppgaveark<br><small>Merk rett eller feil på hver oppgave og tell opp nederst på siden.</small></span></label>
       <label class="radio"><input type="checkbox" id="visTema"><span>Vis temanavn i overskriften<br><small>Nummeret vises alltid.</small></span></label>
       <label class="radio"><input type="checkbox" id="hk"><span>Vis hefteområde øverst til høyre<br><small>F.eks. «1.1–2.1» når flere ark skrives ut samlet.</small></span></label>
@@ -305,9 +334,106 @@ function mulberry32(a){
   };
 }
 function makeRng(s){return mulberry32(xmur3(String(s))());}
+function tilfeldigLabyrintSeed(){
+  var verdier=new Uint32Array(4);
+  if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(verdier);
+  else for(var i=0;i<verdier.length;i++)verdier[i]=Math.floor(Math.random()*4294967296);
+  return Array.from(verdier).map(function(v){return v.toString(16).padStart(8,'0');}).join('');
+}
+var labyrintVariasjon=tilfeldigLabyrintSeed();
 function shuffle(arr,rnd){
   for(var i=arr.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}
   return arr;
+}
+
+function lagLabyrint(storrelse,seed){
+  var n=storrelse,rnd=makeRng(seed+'-labyrint-'+n),cells=[];
+  for(var y=0;y<n;y++){
+    cells[y]=[];
+    for(var x=0;x<n;x++)cells[y][x]={walls:[true,true,true,true],visited:false};
+  }
+  var inngang={x:Math.floor(n/2),y:0},retninger=[
+    {dx:0,dy:-1,vegg:0,motsatt:2},
+    {dx:1,dy:0,vegg:1,motsatt:3},
+    {dx:0,dy:1,vegg:2,motsatt:0},
+    {dx:-1,dy:0,vegg:3,motsatt:1}
+  ];
+  cells[inngang.y][inngang.x].walls[0]=false;
+  cells[inngang.y][inngang.x].visited=true;
+  var stack=[inngang];
+  while(stack.length){
+    var current=stack[stack.length-1],mulige=[];
+    retninger.forEach(function(r,i){
+      var x=current.x+r.dx,y=current.y+r.dy;
+      if(x>=0&&x<n&&y>=0&&y<n&&!cells[y][x].visited)mulige.push({r:r,x:x,y:y});
+    });
+    if(!mulige.length){stack.pop();continue;}
+    var valg=mulige[Math.floor(rnd()*mulige.length)],celler=cells[current.y][current.x];
+    celler.walls[valg.r.vegg]=false;
+    cells[valg.y][valg.x].walls[valg.r.motsatt]=false;
+    cells[valg.y][valg.x].visited=true;
+    stack.push({x:valg.x,y:valg.y});
+  }
+  var mal={x:Math.floor(n/2),y:Math.floor(n/2)};
+  return {n:n,cells:cells,inngang:inngang,mal:mal};
+}
+function svgElement(tag,attrs,text){
+  var node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  Object.keys(attrs||{}).forEach(function(key){node.setAttribute(key,attrs[key]);});
+  if(text!=null)node.textContent=text;
+  return node;
+}
+function tegnMus(svg,cx,cy,skala){
+  var mus=svgElement('svg',{
+    class:'maze-mouse-image',
+    x:cx-50*skala,
+    y:45-45*skala,
+    width:100*skala,
+    height:90*skala,
+    viewBox:'150 250 720 650',
+    preserveAspectRatio:'xMidYMid meet',
+    role:'img',
+    'aria-label':'Mus sett fra siden ved start utenfor labyrinten'
+  });
+  mus.append(svgElement('image',{x:0,y:0,width:1024,height:1024,href:'mus-labyrint.png'}));
+  svg.append(mus);
+}
+function tegnOst(svg,cx,cy,skala){
+  var ost=svgElement('g',{transform:'translate('+cx+' '+cy+') scale('+skala+')','role':'img','aria-label':'Ost i midten av labyrinten'});
+  ost.append(
+    svgElement('path',{d:'M -38 -28 L 34 -28 L 8 30 L -38 16 Z',fill:'#fff',stroke:'#000','stroke-width':5,'stroke-linejoin':'round'}),
+    svgElement('circle',{cx:-19,cy:-12,r:5,fill:'#fff',stroke:'#000','stroke-width':3}),
+    svgElement('circle',{cx:8,cy:-12,r:6,fill:'#fff',stroke:'#000','stroke-width':3}),
+    svgElement('circle',{cx:-10,cy:8,r:4,fill:'#fff',stroke:'#000','stroke-width':3}),
+    svgElement('circle',{cx:17,cy:8,r:4,fill:'#fff',stroke:'#000','stroke-width':3})
+  );
+  svg.append(ost);
+}
+function mazeNode(labyrint){
+  var side=el('section','page maze-page');
+  var heading=el('h2',null,'Belønningslabyrint');
+  heading.append(el('small','arkvariant',labyrint.n+' × '+labyrint.n+' ruter'));
+  side.append(heading);
+  side.append(el('p','maze-instruction','Hjelp musa å finne veien gjennom labyrinten til osten!'));
+  var svg=svgElement('svg',{class:'maze-svg',viewBox:'0 0 1000 1200',role:'img','aria-label':'Svart-hvitt-labyrint med mus utenfor og ost i midten'});
+  var step=1000/labyrint.n,top=160,entryX=(labyrint.inngang.x+.5)*step;
+  tegnMus(svg,entryX,45,step/100);
+  svg.append(svgElement('text',{x:entryX,y:132,class:'maze-start'},'START'));
+  svg.append(svgElement('path',{d:'M '+(entryX-13)+' 139 L '+(entryX+13)+' 139 L '+entryX+' 154 Z',fill:'#000'}));
+  var walls=svgElement('g',{class:'maze-walls'});
+  labyrint.cells.forEach(function(row,y){
+    row.forEach(function(cell,x){
+      var x1=x*step,x2=(x+1)*step,y1=top+y*step,y2=top+(y+1)*step;
+      if(cell.walls[0])walls.append(svgElement('line',{x1:x1,y1:y1,x2:x2,y2:y1,class:'maze-wall'}));
+      if(cell.walls[3])walls.append(svgElement('line',{x1:x1,y1:y1,x2:x1,y2:y2,class:'maze-wall'}));
+      if(x===labyrint.n-1&&cell.walls[1])walls.append(svgElement('line',{x1:x2,y1:y1,x2:x2,y2:y2,class:'maze-wall'}));
+      if(y===labyrint.n-1&&cell.walls[2])walls.append(svgElement('line',{x1:x1,y1:y2,x2:x2,y2:y2,class:'maze-wall'}));
+    });
+  });
+  svg.append(walls);
+  tegnOst(svg,(labyrint.mal.x+.5)*step,top+(labyrint.mal.y+.5)*step,step/100);
+  side.append(svg);
+  return side;
 }
 
 /* ---------------------------------------------------------- arkgenerering */
@@ -344,10 +470,14 @@ function customPlan(dag,pool,seed){
   return shuffle(plan,rnd);
 }
 
-function velg(t,bias,fa,ta,unna,rnd){
+function velg(t,bias,fa,ta,unna,rnd,tidligere){
   var idx=[];
   t.oppg.forEach(function(o,i){if(!unna[o.t])idx.push(i);});
   if(!idx.length)idx=t.oppg.map(function(_,i){return i;});
+  if(tidligere){
+    var minstBrukt=Math.min.apply(null,idx.map(function(i){return tidligere[t.oppg[i].t]||0;}));
+    idx=idx.filter(function(i){return (tidligere[t.oppg[i].t]||0)===minstBrukt;});
+  }
   function bruk(i){var o=t.oppg[i];return [fa[o.k]||0,ta[o.t]||0];}
   if(bias===0){
     var best=null;
@@ -362,7 +492,8 @@ function velg(t,bias,fa,ta,unna,rnd){
   return t.oppg[idx[idx.length-1]];
 }
 
-function lagArk(ti,ctx){
+function lagArk(ti,ctx,tidligere){
+  tidligere=tidligere||{};
   var dag=ti+1,plan,samme=false,poolKey='';
   if(ctx.kartlegging){
     plan=range(0,RADER).map(function(){return ti;});
@@ -378,24 +509,35 @@ function lagArk(ti,ctx){
   }
   var rnd=makeRng(ctx.seed+'-oppgaver-'+dag+poolKey);
   var bias=(samme||!ctx.vekt)?0:biasForDag(dag);
-  var fa={},ta={},spm=[];
+  var fa={},ta={},spm=[],arkBruk={};
   for(var nr=1;nr<=SPM;nr++){
     var tIdx,b;
     if(nr%2===1){tIdx=ti;b=0;}else{tIdx=plan[nr/2-1];b=bias;}
     var unna={};
     if(nr>1&&(nr-1)%RADER!==0)unna[spm[nr-2].o.t]=1;
     if(nr>RADER)unna[spm[nr-RADER-1].o.t]=1;
-    var o=velg(TEMAER[tIdx],b,fa,ta,unna,rnd);
+    var bruk=null;
+    if(ctx.minimizeRepeats){
+      bruk=Object.assign({},tidligere[tIdx]||{},arkBruk[tIdx]||{});
+      Object.keys(tidligere[tIdx]||{}).forEach(function(k){bruk[k]=(tidligere[tIdx][k]||0)+((arkBruk[tIdx]||{})[k]||0);});
+    }
+    var o=velg(TEMAER[tIdx],b,fa,ta,unna,rnd,bruk);
+    if(!arkBruk[tIdx])arkBruk[tIdx]={};
+    arkBruk[tIdx][o.t]=(arkBruk[tIdx][o.t]||0)+1;
     fa[o.k]=(fa[o.k]||0)+1;ta[o.t]=(ta[o.t]||0)+1;
     spm.push({o:o,ti:tIdx});
   }
-  return {ti:ti,dag:dag,tema:TEMAER[ti],spm:spm};
+  spm.forEach(function(s){
+    if(!tidligere[s.ti])tidligere[s.ti]={};
+    tidligere[s.ti][s.o.t]=(tidligere[s.ti][s.o.t]||0)+1;
+  });
+  return {ti:ti,dag:dag,tema:TEMAER[ti],spm:spm,seed:ctx.baseSeed||ctx.seed};
 }
 
 /* ------------------------------------------------------------------ tilstand */
 var KEY='dagsark-generator-v1';
 function defaultState(){
-  return {v:7,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,oppgaverPerSide:16,egenretting:false,seed:'2026',topp:'',gammel:false};
+  return {v:7,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,oppgaverPerSide:16,arkPerTema:1,labyrint:false,labyrintStorrelse:9,egenretting:false,seed:'2026',topp:'',gammel:false};
 }
 function setFromList(s,max){var o={};String(s||'').split(',').forEach(function(x){var n=parseInt(x,10);if(n>=1&&n<=max)o[n-1]=1;});return o;}
 function listFromSet(o){return Object.keys(o).map(Number).sort(function(a,b){return a-b;}).map(function(i){return i+1;}).join(',');}
@@ -453,6 +595,8 @@ function readHash(){
     if(p.get('terninger')==='1')s.visTerninger=true;
     if(p.get('tiere')==='1')s.visTiere=true;
     if(['6','8','16'].indexOf(p.get('perSide'))>=0)s.oppgaverPerSide=Number(p.get('perSide'));
+    if(['1','2','3','5'].indexOf(p.get('arkPerTema'))>=0)s.arkPerTema=Number(p.get('arkPerTema'));
+    if(['9','15','21'].indexOf(p.get('labyrint'))>=0){s.labyrint=true;s.labyrintStorrelse=Number(p.get('labyrint'));}
     if(p.get('egenretting')==='1')s.egenretting=true;
     if(p.has('seed'))s.seed=p.get('seed');
     if(p.has('tekst'))s.topp=p.get('tekst');
@@ -478,6 +622,8 @@ function writeHash(){
   if(state.visTerninger)p.set('terninger','1');
   if(state.visTiere)p.set('tiere','1');
   if(state.oppgaverPerSide!==16)p.set('perSide',String(state.oppgaverPerSide));
+  if(state.arkPerTema!==1)p.set('arkPerTema',String(state.arkPerTema));
+  if(state.labyrint)p.set('labyrint',String(state.labyrintStorrelse));
   if(state.egenretting)p.set('egenretting','1');
   p.set('seed',state.seed);
   if(state.topp)p.set('tekst',state.topp);
@@ -490,7 +636,7 @@ function loadState(){
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var o=JSON.parse(raw);var d=defaultState(),gammel=o.v!==7;
-      return {v:7,ny:gammel&&o.ny?oppdaterGamleValg(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterGamleValg(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
+      return {v:7,ny:gammel&&o.ny?oppdaterGamleValg(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterGamleValg(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,arkPerTema:[1,2,3,5].indexOf(Number(o.arkPerTema))>=0?Number(o.arkPerTema):1,labyrint:o.labyrint===true,labyrintStorrelse:[9,15,21].indexOf(Number(o.labyrintStorrelse))>=0?Number(o.labyrintStorrelse):9,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
   }catch(e){}
   return defaultState();
 }
@@ -505,7 +651,7 @@ function buildList(container,name,selectedObj,onChange){
   var last=null,gruppe;
   TEMAER.forEach(function(t,i){
     if(t.gruppe!==last){
-      gruppe=el('details','grp');gruppe.open=true;
+      gruppe=el('details','grp');
       var overskrift=el('summary',null,t.gnr+' · '+t.gruppe+' ');
       overskrift.append(el('span','antall-valgt'));
       gruppe.append(overskrift);container.append(gruppe);last=t.gruppe;
@@ -536,7 +682,7 @@ function quickButton(label,fn){var b=el('button','small',label);b.type='button';
 
 function buildQuick(){
   var q=$('nyQuick');q.textContent='';
-  for(var s=0;s<TEMAER.length;s+=4){
+  for(var s=0;s<16;s+=4){
     (function(from){
       var to=Math.min(from+4,TEMAER.length);
       q.append(quickButton('Hefte '+(from/4+1)+' ('+TEMAER[from].kode+'–'+TEMAER[to-1].kode+')',function(){
@@ -607,16 +753,23 @@ function terningNode(tall){
   for(var i=0;i<9;i++)terning.append(el('span','prikk',PRIKKER[tall].indexOf(i)>=0?'●':''));
   return terning;
 }
-function arkTittel(ark,fasit,pageNumber,pageCount){
-  var title=(fasit?'Fasit – ':'')+ark.tema.kode+(state.visTema?' '+ark.tema.navn:'');
-  return pageCount>1?title+' · side '+pageNumber+' av '+pageCount:title;
+function arkTittel(ark,fasit){
+  return (fasit?'Fasit – ':'')+ark.tema.kode+(state.visTema?' '+ark.tema.navn:'');
 }
-function sheetNode(ark,topp,fasit,spm,start,rowCount,pageNumber,pageCount){
-  var title=arkTittel(ark,fasit,pageNumber,pageCount);
+function sideMerking(arkNummer,antallArk,pageNumber,pageCount){
+  var deler=[];
+  if(antallArk>1)deler.push('Ark '+arkNummer+' av '+antallArk);
+  if(pageCount>1)deler.push('Side '+pageNumber+' av '+pageCount);
+  return deler.join(' · ');
+}
+function sheetNode(ark,topp,fasit,spm,start,rowCount,arkNummer,antallArk,pageNumber,pageCount){
+  var title=arkTittel(ark,fasit),merking=sideMerking(arkNummer,antallArk,pageNumber,pageCount);
   var side=el('section','page');
   side.setAttribute('aria-label',title);
   var rad=el('div','titlerad');
-  rad.append(el('h2',null,title));
+  var heading=el('h2',null,title);
+  if(merking)heading.append(el('small','arkvariant',merking));
+  rad.append(heading);
   if(topp)rad.append(el('div','topptekst',topp));
   side.append(rad);
   var grid=el('div','grid');
@@ -655,6 +808,7 @@ function sheetNode(ark,topp,fasit,spm,start,rowCount,pageNumber,pageCount){
     opptelling.append(el('span',null,'✓: ______'),el('span',null,'✗: ______'));
     side.append(opptelling);
   }
+  side.append(el('div','seednote','Seed '+ark.seed));
   return side;
 }
 
@@ -693,14 +847,24 @@ function renderSheets(){
   }
   var ctx=currentCtx(),topp=toppTekst(temaer),fasit=erFasit();
   var perSide=state.oppgaverPerSide,rowCount=Math.ceil(perSide/2);
+  var antallArk=temaer.length*state.arkPerTema;
   temaer.forEach(function(ti){
-    var ark=lagArk(ti,ctx),pageCount=Math.ceil(ark.spm.length/perSide);
-    for(var start=0;start<ark.spm.length;start+=perSide){
-      var pageNumber=Math.floor(start/perSide)+1;
-      pages.append(sheetNode(ark,topp,fasit,ark.spm.slice(start,start+perSide),start,rowCount,pageNumber,pageCount));
+    var tidligere={},pageCount;
+    for(var arkNummer=1;arkNummer<=state.arkPerTema;arkNummer++){
+      var arkCtx=Object.assign({},ctx,{seed:arkNummer===1?ctx.seed:ctx.seed+'-ark-'+arkNummer,baseSeed:ctx.seed,minimizeRepeats:arkNummer>1});
+      var ark=lagArk(ti,arkCtx,tidligere);
+      pageCount=Math.ceil(ark.spm.length/perSide);
+      for(var start=0;start<ark.spm.length;start+=perSide){
+        var pageNumber=Math.floor(start/perSide)+1;
+        pages.append(sheetNode(ark,topp,fasit,ark.spm.slice(start,start+perSide),start,rowCount,arkNummer,state.arkPerTema,pageNumber,pageCount));
+      }
     }
   });
-  var n=temaer.length;
+  if(state.labyrint){
+    var labyrint=lagLabyrint(state.labyrintStorrelse,state.seed+'-'+labyrintVariasjon);
+    pages.append(mazeNode(labyrint));
+  }
+  var n=antallArk;
   $('status').textContent=n?(n+(fasit?' fasitark':' ark')+' klare · '+(state.kartlegging?'kartlegging':'øving')+' · seed «'+state.seed+'»'):'';
   fitZoom();
 }
@@ -729,6 +893,11 @@ function syncControls(){
   $('visTerninger').checked=state.visTerninger;
   $('visTiere').checked=state.visTiere;
   $('oppgaverPerSide').value=String(state.oppgaverPerSide);
+  $('arkPerTema').value=String(state.arkPerTema);
+  $('labyrint').checked=state.labyrint;
+  $('labyrintStorrelse').value=String(state.labyrintStorrelse);
+  $('labyrintStorrelse').disabled=!state.labyrint;
+  $('nyLabyrint').disabled=!state.labyrint;
   $('egenretting').checked=state.egenretting;
   $('gammelAdvarsel').hidden=!state.gammel;
   $('seed').value=state.seed;
@@ -751,27 +920,36 @@ function plainText(){
   }
   var ctx=currentCtx(),out=[],fasit=erFasit();
   valgteTemaer().forEach(function(ti){
-    var ark=lagArk(ti,ctx);
-    var perSide=state.oppgaverPerSide,pageCount=Math.ceil(ark.spm.length/perSide);
-    for(var start=0;start<ark.spm.length;start+=perSide){
-      var pageNumber=Math.floor(start/perSide)+1;
-      out.push((state.kartlegging?'Kartlegging – ':'')+arkTittel(ark,fasit,pageNumber,pageCount));
-      ark.spm.slice(start,start+perSide).forEach(function(s,i){
-        if(visSirklerFor(s.o))out.push(Array(s.o.a+s.o.b+1).join('○ ').trim());
-        else{
-          var tall=terningtall(s);
-          if(tall.length)out.push(tall.map(function(n){return ['□','⚀','⚁','⚂','⚃','⚄'][n];}).join(' '));
+    var tidligere={},perSide=state.oppgaverPerSide;
+    for(var arkNummer=1;arkNummer<=state.arkPerTema;arkNummer++){
+      var arkCtx=Object.assign({},ctx,{seed:arkNummer===1?ctx.seed:ctx.seed+'-ark-'+arkNummer,baseSeed:ctx.seed,minimizeRepeats:arkNummer>1});
+      var ark=lagArk(ti,arkCtx,tidligere),pageCount=Math.ceil(ark.spm.length/perSide);
+      for(var start=0;start<ark.spm.length;start+=perSide){
+        var pageNumber=Math.floor(start/perSide)+1;
+        var title=arkTittel(ark,fasit),merking=sideMerking(arkNummer,state.arkPerTema,pageNumber,pageCount);
+        out.push((state.kartlegging?'Kartlegging – ':'')+title+(merking?' · '+merking:''));
+        out.push('Seed '+ark.seed);
+        ark.spm.slice(start,start+perSide).forEach(function(s,i){
+          if(visSirklerFor(s.o))out.push(Array(s.o.a+s.o.b+1).join('○ ').trim());
           else{
-            var grupper=tiergrupper(s);
-            if(grupper.length)out.push(grupper.map(function(n){return Array(n+1).join('⑩ ').trim();}).join(' + '));
+            var tall=terningtall(s);
+            if(tall.length)out.push(tall.map(function(n){return ['□','⚀','⚁','⚂','⚃','⚄'][n];}).join(' '));
+            else{
+              var grupper=tiergrupper(s);
+              if(grupper.length)out.push(grupper.map(function(n){return Array(n+1).join('⑩ ').trim();}).join(' + '));
+            }
           }
-        }
-        out.push((start+i+1)+'. '+oppgaveTekst(s.o,fasit)+(state.egenretting&&!fasit?'  ✓  ✗':''));
-      });
-      if(state.egenretting&&!fasit)out.push('✓: ______    ✗: ______');
-      out.push('');
+          out.push((start+i+1)+'. '+oppgaveTekst(s.o,fasit)+(state.egenretting&&!fasit?'  ✓  ✗':''));
+        });
+        if(state.egenretting&&!fasit)out.push('✓: ______    ✗: ______');
+        out.push('');
+      }
     }
   });
+  if(state.labyrint){
+    out.push('Belønningslabyrint '+state.labyrintStorrelse+' × '+state.labyrintStorrelse+' – finn veien fra START til musen (se utskriftsarket).');
+    out.push('');
+  }
   return out.join('\n').replace(/\n+$/,'\n');
 }
 function copyToClipboard(text,okMsg){
@@ -805,6 +983,11 @@ function init(){
   $('visTerninger').addEventListener('change',function(){state.visTerninger=$('visTerninger').checked;changed();});
   $('visTiere').addEventListener('change',function(){state.visTiere=$('visTiere').checked;changed();});
   $('oppgaverPerSide').addEventListener('change',function(){state.oppgaverPerSide=Number($('oppgaverPerSide').value);changed();});
+  $('arkPerTema').addEventListener('change',function(){state.arkPerTema=Number($('arkPerTema').value);changed();});
+  $('labyrint').addEventListener('change',function(){state.labyrint=$('labyrint').checked;changed();});
+  $('labyrintStorrelse').addEventListener('change',function(){state.labyrintStorrelse=Number($('labyrintStorrelse').value);changed();});
+  $('nyLabyrint').addEventListener('click',function(){labyrintVariasjon=tilfeldigLabyrintSeed();renderSheets();});
+  $('fjernAlleValg').addEventListener('click',function(){state.ny={};state.repSet={};changed();});
   $('egenretting').addEventListener('change',function(){state.egenretting=$('egenretting').checked;changed();});
   $('lukkAdvarsel').addEventListener('click',function(){state.gammel=false;changed();});
   $('seed').addEventListener('input',function(){state.seed=$('seed').value.trim()||'2026';renderSheets();persist();});
