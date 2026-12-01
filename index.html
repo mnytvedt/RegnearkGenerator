@@ -190,7 +190,7 @@ main{padding:16px;overflow:auto}
       <button type="button" id="link">Kopier lenke</button>
     </div>
     <div id="gammelAdvarsel" class="advarsel" role="alert" hidden>
-      <p>Manuset er endret. Gamle temavalg er tilpasset; nivånumre og oppgaver kan ha endret seg. Det tidligere nivået 4.1 er fjernet og blir ikke valgt; de øvrige nivåene i gruppe 4 er flyttet ett nummer ned. Det tidligere blandede nivået 3.9 er delt i 3.9 og 3.10; dersom det var valgt, er begge nå valgt. Tidligere ark og fasiter kan ikke nødvendigvis gjenskapes, selv med samme seed. Kontroller at fasiten hører til oppgaveheftet.</p>
+      <p>Manuset er endret. Gamle temavalg er tilpasset; nivånummer og oppgaver kan ha endret seg. Nivå 3.11 er lagt til med ensifrede ledd og sum 11–18. Oppgave- og fasithefter fra tidligere versjoner kan ikke alltid gjenskapes, selv med samme seed. Kontroller at fasiten hører til oppgaveheftet.</p>
       <button type="button" class="small" id="lukkAdvarsel">Jeg har forstått</button>
     </div>
     <div id="status" role="status" aria-live="polite"></div>
@@ -292,6 +292,7 @@ var TEMAER=[
   tema('Nærdoblinger',G20,begge(range(1,10).map(function(n){return [n,n+1];})).map(function(p){return O(p[0],p[1]);})),
   tema('Blandet addisjon uten tierovergang',G20,blandet(false)),
   tema('Blandet addisjon med tierovergang',G20,blandet(true)),
+  tema('Addisjon med sum 11–18',G20,kombiner(range(1,10),range(1,10),function(a,b){return a+b>=11&&a+b<=18;})),
   tema('Hel tier + ener uten tierovergang',G100,kombiner(heleTiere(10,90),range(1,10),function(){return true;})),
   tema('Fra 5, 15, 25 … uten tierovergang',G100,kombiner(range(5,100).filter(function(n){return n%10===5;}),range(1,5),function(){return true;})),
   tema('Doblinger av hele tiere',G100,doblinger(heleTiere(10,50))),
@@ -537,7 +538,7 @@ function lagArk(ti,ctx,tidligere){
 /* ------------------------------------------------------------------ tilstand */
 var KEY='dagsark-generator-v1';
 function defaultState(){
-  return {v:7,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,oppgaverPerSide:16,arkPerTema:1,labyrint:false,labyrintStorrelse:9,egenretting:false,seed:'2026',topp:'',gammel:false};
+  return {v:8,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,oppgaverPerSide:16,arkPerTema:1,labyrint:false,labyrintStorrelse:9,egenretting:false,seed:'2026',topp:'',gammel:false};
 }
 function setFromList(s,max){var o={};String(s||'').split(',').forEach(function(x){var n=parseInt(x,10);if(n>=1&&n<=max)o[n-1]=1;});return o;}
 function listFromSet(o){return Object.keys(o).map(Number).sort(function(a,b){return a-b;}).map(function(i){return i+1;}).join(',');}
@@ -578,12 +579,23 @@ function oppdaterGamleValg(valg,versjon){
   });
   return resultat;
 }
+function flyttV7Valg(valg){
+  var resultat={};
+  Object.keys(valg).forEach(function(key){
+    var i=Number(key);
+    if(valg[key]&&Number.isInteger(i)&&i>=0&&i<34)resultat[i>=26?i+1:i]=1;
+  });
+  return resultat;
+}
+function oppdaterValgTilV8(valg,versjon){
+  return flyttV7Valg(versjon===7?valg:oppdaterGamleValg(valg,versjon));
+}
 function readHash(){
   if(!location.hash||location.hash.length<2)return null;
   try{
     var p=new URLSearchParams(location.hash.slice(1));
     var s=defaultState();
-    var versjon=Number(p.get('v')),max=versjon===7?TEMAER.length:TEMAER.length+1;
+    var versjon=Number(p.get('v')),max=versjon===8?TEMAER.length:versjon===7?TEMAER.length-1:TEMAER.length+1;
     if(p.has('ny'))s.ny=setFromList(p.get('ny'),max);
     if(p.get('rep')==='eget')s.rep='eget';
     if(p.has('ep'))s.repSet=setFromList(p.get('ep'),max);
@@ -600,9 +612,9 @@ function readHash(){
     if(p.get('egenretting')==='1')s.egenretting=true;
     if(p.has('seed'))s.seed=p.get('seed');
     if(p.has('tekst'))s.topp=p.get('tekst');
-    if(versjon!==7){
-      if(p.has('ny'))s.ny=oppdaterGamleValg(s.ny,versjon);
-      if(p.has('ep'))s.repSet=oppdaterGamleValg(s.repSet,versjon);
+    if(versjon!==8){
+      if(p.has('ny'))s.ny=oppdaterValgTilV8(s.ny,versjon);
+      if(p.has('ep'))s.repSet=oppdaterValgTilV8(s.repSet,versjon);
       s.gammel=true;
     }else s.gammel=p.get('gammel')==='1';
     return s;
@@ -610,7 +622,7 @@ function readHash(){
 }
 function writeHash(){
   var p=new URLSearchParams();
-  p.set('v','7');
+  p.set('v','8');
   p.set('ny',listFromSet(state.ny));
   p.set('rep',state.rep);
   if(state.rep==='eget')p.set('ep',listFromSet(state.repSet));
@@ -635,8 +647,8 @@ function loadState(){
   if(s)return s;
   try{
     var raw=localStorage.getItem(KEY);
-    if(raw){var o=JSON.parse(raw);var d=defaultState(),gammel=o.v!==7;
-      return {v:7,ny:gammel&&o.ny?oppdaterGamleValg(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterGamleValg(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,arkPerTema:[1,2,3,5].indexOf(Number(o.arkPerTema))>=0?Number(o.arkPerTema):1,labyrint:o.labyrint===true,labyrintStorrelse:[9,15,21].indexOf(Number(o.labyrintStorrelse))>=0?Number(o.labyrintStorrelse):9,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
+    if(raw){var o=JSON.parse(raw);var d=defaultState(),gammel=o.v!==8;
+      return {v:8,ny:gammel&&o.ny?oppdaterValgTilV8(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterValgTilV8(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,arkPerTema:[1,2,3,5].indexOf(Number(o.arkPerTema))>=0?Number(o.arkPerTema):1,labyrint:o.labyrint===true,labyrintStorrelse:[9,15,21].indexOf(Number(o.labyrintStorrelse))>=0?Number(o.labyrintStorrelse):9,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
   }catch(e){}
   return defaultState();
 }
