@@ -70,6 +70,9 @@ main{padding:16px;overflow:auto}
 .maze-mouse-image{display:block;overflow:hidden}
 .sirkler{position:absolute;top:1.8mm;left:2.2mm;display:grid;grid-template-columns:repeat(10,5mm);gap:1.5mm}
 .sirkel{width:5mm;height:5mm;border:.5mm solid #000;border-radius:50%}
+.tierramme{position:absolute;top:1.8mm;left:2.2mm;display:grid;grid-template-columns:repeat(5,5mm);grid-template-rows:repeat(2,5mm);gap:1mm}
+.tierramme-celle{width:5mm;height:5mm;border:.4mm solid #000;border-radius:50%;background:#fff}
+.tierramme-celle--gra{background:#aaa}
 .terninger{position:absolute;top:1.8mm;left:2.2mm;display:flex;gap:2mm}
 .terning{width:10mm;height:10mm;border:.5mm solid #000;border-radius:1mm;padding:.7mm;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
 .terning .prikk{display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-size:6pt;line-height:1}
@@ -78,7 +81,7 @@ main{padding:16px;overflow:auto}
 .tier{width:6mm;height:6mm;border:.4mm solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Arial,Helvetica,sans-serif;font-size:8pt;line-height:1}
 .tierpluss{font-size:10pt;line-height:1}
 .tallinje{position:absolute;top:9mm;left:2.2mm;height:5mm;max-width:calc(100% - 4.4mm);overflow:visible}
-.tallinje-akse,.tallinje-merke{stroke:#000;stroke-width:2;fill:none}
+.tallinje-akse{stroke:#000;stroke-width:2;fill:none}
 .oversikt{page:oversikt;width:297mm;height:209mm;padding:10mm 12mm}
 .oversikt h2{font-size:17pt;margin:0 0 2mm}
 .oversikt p{font-size:10pt;margin:0 0 3mm}
@@ -141,9 +144,10 @@ main{padding:16px;overflow:auto}
       <p class="hint" id="seedHint" style="margin:0 0 8px">Samme valg og samme seed gir alltid samme ark.</p>
       <p class="hint">Velg maks én visuell støtte om gangen.</p>
       <label class="radio"><input type="checkbox" id="visSirkler"><span>Vis sirkler på tallvennoppgaver til og med 20<br><small>Tomme sirkler viser summen, også i repetisjonsoppgaver og fasit.</small></span></label>
+      <label class="radio"><input type="checkbox" id="visTierramme"><span>Vis tierramme på addisjonsoppgaver med sum til 10<br><small>Oppgaveformatet beholdes. Første ledd vises grått og andre hvitt. Rammen fylles fra venstre, fem rundinger per rad.</small></span></label>
       <label class="radio"><input type="checkbox" id="visTerninger"><span>Vis terninger på oppgaver fra addisjon 0–5<br><small>Én terning per synlige ledd, også ved repetisjon og i fasit. Sirkler vises i stedet på tallvenner når begge valg er på.</small></span></label>
       <label class="radio"><input type="checkbox" id="visTiere"><span>Vis tierrundinger på oppgaver fra addisjon 0–100<br><small>Synlige hele tiere vises for seg, også ved repetisjon og i fasit. Andre tall og skjulte ledd vises ikke.</small></span></label>
-      <label class="radio"><input type="checkbox" id="visTallinje"><span>Vis tallinje på addisjonsoppgaver 0–20<br><small>Umerket tallinje med fire ekstra streker etter summen. Gjelder nivågruppene 1, 2 og 3.</small></span></label>
+      <label class="radio"><input type="checkbox" id="visTallinje"><span>Vis tom tallinje på addisjonsoppgaver 0–20<br><small>En enkel, tom strek med lik lengde på alle oppgavene i nivågruppene 1, 2 og 3.</small></span></label>
       <div class="row">
         <label for="oppgaverPerSide">Oppgaver per side</label>
         <select id="oppgaverPerSide">
@@ -543,7 +547,7 @@ function lagArk(ti,ctx,tidligere){
 /* ------------------------------------------------------------------ tilstand */
 var KEY='dagsark-generator-v1';
 function defaultState(){
-  return {v:8,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,visTallinje:false,oppgaverPerSide:16,arkPerTema:1,labyrint:false,labyrintStorrelse:9,egenretting:false,seed:'2026',topp:'',gammel:false};
+  return {v:8,ny:{0:1,1:1,2:1,3:1},rep:'auto',repSet:{},kartlegging:false,vekt:true,hk:true,visTema:true,visSirkler:false,visTerninger:false,visTiere:false,visTallinje:false,visTierramme:false,oppgaverPerSide:16,arkPerTema:1,labyrint:false,labyrintStorrelse:9,egenretting:false,seed:'2026',topp:'',gammel:false};
 }
 function setFromList(s,max){var o={};String(s||'').split(',').forEach(function(x){var n=parseInt(x,10);if(n>=1&&n<=max)o[n-1]=1;});return o;}
 function listFromSet(o){return Object.keys(o).map(Number).sort(function(a,b){return a-b;}).map(function(i){return i+1;}).join(',');}
@@ -612,6 +616,7 @@ function readHash(){
     if(p.get('terninger')==='1')s.visTerninger=true;
     if(p.get('tiere')==='1')s.visTiere=true;
     if(p.get('tallinje')==='1')s.visTallinje=true;
+    if(p.get('tierramme')==='1')s.visTierramme=true;
     if(['6','8','16'].indexOf(p.get('perSide'))>=0)s.oppgaverPerSide=Number(p.get('perSide'));
     if(['1','2','3','5'].indexOf(p.get('arkPerTema'))>=0)s.arkPerTema=Number(p.get('arkPerTema'));
     if(['9','15','21'].indexOf(p.get('labyrint'))>=0){s.labyrint=true;s.labyrintStorrelse=Number(p.get('labyrint'));}
@@ -640,6 +645,7 @@ function writeHash(){
   if(state.visTerninger)p.set('terninger','1');
   if(state.visTiere)p.set('tiere','1');
   if(state.visTallinje)p.set('tallinje','1');
+  if(state.visTierramme)p.set('tierramme','1');
   if(state.oppgaverPerSide!==16)p.set('perSide',String(state.oppgaverPerSide));
   if(state.arkPerTema!==1)p.set('arkPerTema',String(state.arkPerTema));
   if(state.labyrint)p.set('labyrint',String(state.labyrintStorrelse));
@@ -655,12 +661,12 @@ function loadState(){
   try{
     var raw=localStorage.getItem(KEY);
     if(raw){var o=JSON.parse(raw);var d=defaultState(),gammel=o.v!==8;
-      return {v:8,ny:gammel&&o.ny?oppdaterValgTilV8(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterValgTilV8(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,visTallinje:o.visTallinje===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,arkPerTema:[1,2,3,5].indexOf(Number(o.arkPerTema))>=0?Number(o.arkPerTema):1,labyrint:o.labyrint===true,labyrintStorrelse:[9,15,21].indexOf(Number(o.labyrintStorrelse))>=0?Number(o.labyrintStorrelse):9,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
+      return {v:8,ny:gammel&&o.ny?oppdaterValgTilV8(o.ny,o.v):o.ny||d.ny,rep:o.rep==='eget'?'eget':'auto',repSet:gammel?oppdaterValgTilV8(o.repSet||{},o.v):o.repSet||{},kartlegging:o.kartlegging===true,vekt:o.vekt!==false,hk:o.hk!==false,visTema:o.visTema!==false,visSirkler:o.visSirkler===true,visTerninger:o.visTerninger===true,visTiere:o.visTiere===true,visTallinje:o.visTallinje===true,visTierramme:o.visTierramme===true,oppgaverPerSide:[6,8,16].indexOf(Number(o.oppgaverPerSide))>=0?Number(o.oppgaverPerSide):16,arkPerTema:[1,2,3,5].indexOf(Number(o.arkPerTema))>=0?Number(o.arkPerTema):1,labyrint:o.labyrint===true,labyrintStorrelse:[9,15,21].indexOf(Number(o.labyrintStorrelse))>=0?Number(o.labyrintStorrelse):9,egenretting:o.egenretting===true,seed:o.seed||d.seed,topp:o.topp||'',gammel:gammel||o.gammel===true};}
   }catch(e){}
   return defaultState();
 }
 function keepSingleVisualSupport(current){
-  var felter=['visSirkler','visTerninger','visTiere','visTallinje'],valgt=false;
+  var felter=['visSirkler','visTerninger','visTiere','visTallinje','visTierramme'],valgt=false;
   felter.forEach(function(felt){
     if(current[felt]){
       if(valgt)current[felt]=false;
@@ -747,6 +753,10 @@ function leggTilOppgaveTekst(node,o,fasit){
 function erFasit(){return document.querySelector('input[name=visning]:checked').value==='fasit';}
 function erOversikt(){return document.querySelector('input[name=visning]:checked').value==='oversikt';}
 function visSirklerFor(o){return state.visSirkler&&o.tallvenn&&o.a+o.b<=20;}
+function tierrammeFor(s){
+  var gruppe=TEMAER[s.ti].gruppe;
+  return state.visTierramme&&(gruppe===G5||gruppe===G10)&&s.o.a+s.o.b<=10;
+}
 function synligeLedd(o){
   var tall=[];
   if(o.form!=='hull_venstre')tall.push(o.a);
@@ -773,22 +783,32 @@ function tiereNode(grupper){
   });
   return tiere;
 }
+function rundingerTekst(antall,farge){
+  return antall+' '+farge+(farge==='hvit'&&antall!==1?'e':'')+' '+(antall===1?'runding':'rundinger');
+}
+function tierrammeNode(s){
+  var ramme=el('div','tierramme');
+  var gra=s.o.a,antall=s.o.a+s.o.b;
+  ramme.setAttribute('role','img');
+  ramme.setAttribute('aria-label','Tierramme med '+rundingerTekst(gra,'grå')+' og '+rundingerTekst(s.o.b,'hvit'));
+  for(var i=0;i<antall;i++){
+    var klasse='tierramme-celle';
+    if(i<gra)klasse+=' tierramme-celle--gra';
+    ramme.append(el('span',klasse));
+  }
+  return ramme;
+}
 function tallinjeNode(s){
   if(!state.visTallinje||TEMAER[s.ti].gnr>3)return null;
-  var sum=s.o.a+s.o.b,intervaller=sum+4,bredde=intervaller*20;
   var linje=svgElement('svg',{
     class:'tallinje',
-    viewBox:'0 0 '+(bredde+20)+' 30',
-    width:(intervaller*3+3)+'mm',
+    viewBox:'0 0 500 30',
+    width:'75mm',
     preserveAspectRatio:'none',
     role:'img',
-    'aria-label':'Tallinje til summen '+sum+' med fire ekstra markeringer etter svaret'
+    'aria-label':'Tom tallinje'
   });
-  linje.append(svgElement('line',{x1:10,y1:22,x2:10+bredde,y2:22,class:'tallinje-akse'}));
-  for(var i=0;i<=intervaller;i++){
-    var x=10+i*20;
-    linje.append(svgElement('line',{x1:x,y1:10,x2:x,y2:24,class:'tallinje-merke'}));
-  }
+  linje.append(svgElement('line',{x1:10,y1:20,x2:490,y2:20,class:'tallinje-akse'}));
   return linje;
 }
 var PRIKKER=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8]];
@@ -819,7 +839,9 @@ function sheetNode(ark,topp,fasit,spm,start,rowCount,arkNummer,antallArk,pageNum
   grid.style.setProperty('--grid-rows',rowCount);
   spm.forEach(function(s,i){
     var q=el('div',state.egenretting&&!fasit?'q egenretting':'q');
-    if(visSirklerFor(s.o)){
+    if(tierrammeFor(s)){
+      q.append(tierrammeNode(s));
+    }else if(visSirklerFor(s.o)){
       var sirkler=el('div','sirkler');
       sirkler.setAttribute('role','img');
       sirkler.setAttribute('aria-label',(s.o.a+s.o.b)+' tomme sirkler');
@@ -937,6 +959,7 @@ function syncControls(){
   $('hk').checked=state.hk;
   $('visTema').checked=state.visTema;
   $('visSirkler').checked=state.visSirkler;
+  $('visTierramme').checked=state.visTierramme;
   $('visTerninger').checked=state.visTerninger;
   $('visTiere').checked=state.visTiere;
   $('visTallinje').checked=state.visTallinje;
@@ -958,7 +981,7 @@ function persist(){
 }
 function changed(){syncControls();renderSheets();persist();}
 function visualSupportChanged(key,input){
-  var felter=['visSirkler','visTerninger','visTiere','visTallinje'];
+  var felter=['visSirkler','visTerninger','visTiere','visTallinje','visTierramme'];
   if(input.checked)felter.forEach(function(felt){state[felt]=felt===key;});
   else state[key]=false;
   changed();
@@ -984,7 +1007,8 @@ function plainText(){
         out.push((state.kartlegging?'Kartlegging – ':'')+title+(merking?' · '+merking:''));
         out.push('Seed '+ark.seed);
         ark.spm.slice(start,start+perSide).forEach(function(s,i){
-          if(visSirklerFor(s.o))out.push(Array(s.o.a+s.o.b+1).join('○ ').trim());
+          if(tierrammeFor(s))out.push(rundingerTekst(s.o.a,'grå')+' + '+rundingerTekst(s.o.b,'hvit'));
+          else if(visSirklerFor(s.o))out.push(Array(s.o.a+s.o.b+1).join('○ ').trim());
           else{
             var tall=terningtall(s);
             if(tall.length)out.push(tall.map(function(n){return ['□','⚀','⚁','⚂','⚃','⚄'][n];}).join(' '));
@@ -1034,6 +1058,7 @@ function init(){
   $('hk').addEventListener('change',function(){state.hk=$('hk').checked;changed();});
   $('visTema').addEventListener('change',function(){state.visTema=$('visTema').checked;changed();});
   $('visSirkler').addEventListener('change',function(){visualSupportChanged('visSirkler',$('visSirkler'));});
+  $('visTierramme').addEventListener('change',function(){visualSupportChanged('visTierramme',$('visTierramme'));});
   $('visTerninger').addEventListener('change',function(){visualSupportChanged('visTerninger',$('visTerninger'));});
   $('visTiere').addEventListener('change',function(){visualSupportChanged('visTiere',$('visTiere'));});
   $('visTallinje').addEventListener('change',function(){visualSupportChanged('visTallinje',$('visTallinje'));});
